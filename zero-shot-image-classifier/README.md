@@ -1,91 +1,313 @@
-# 🧠 Vector-Based Image Classifier & Similarity Search
+# Zero-Shot Image Classifier
 
-![Python](https://shields.io)
-![CLIP](https://shields.io)
-![ChromaDB](https://shields.io)
-![Streamlit](https://shields.io)
-![Tests](https://shields.io)
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![CLIP](https://img.shields.io/badge/Model-CLIP%20ViT--B--32-purple)
+![ChromaDB](https://img.shields.io/badge/Vector%20Store-ChromaDB-orange)
+![Streamlit](https://img.shields.io/badge/UI-Streamlit-red)
+![License](https://img.shields.io/badge/License-MIT-green)
 
-**Classify images and teach your model brand-new categories in seconds—zero training required.**
+## Introduction
 
-A 100% local-first computer vision engine powered by **CLIP (`ViT-B-32`)**, **ChromaDB**, and **Streamlit**. Drop in an image to find its closest visual matches, or label a single new example in the UI to expand the classifier's vocabulary on the fly.
+The **Zero-Shot Image Classifier** is a local-first computer vision application for classifying images without training a new neural network for every new label.
 
----
+It converts images into semantic embeddings with a CLIP model, stores those embeddings in ChromaDB, and compares a query image with the nearest stored examples. Users can index a new reference image and class label directly from the web interface; the next query can then classify against that new category.
 
-## ⚡ Why Vector Search Beats Traditional CNNs
-
-Traditional image classifiers lock you into fixed labels—adding even one new category means collecting hundreds of examples and retraining from scratch. This engine replaces rigid model weights with **512-dimensional semantic embeddings** and **k-Nearest Neighbors (k-NN)** search:
-
-* **🚀 Zero-Training Extensibility:** Teach the app a new class directly through the UI with a single labeled image and classify it immediately.
-* **🔒 100% Local & Private:** CLIP weights cache locally and all vectors live on disk in ChromaDB—no cloud APIs, rate limits, or data leaks.
-* **🛠️ Production-Minded Engineering:** Built with clean dependency injection and backed by **15 isolated `pytest` unit tests** using `unittest.mock` and in-memory ChromaDB collections.
+The application includes both a Streamlit UI and a Python API that can be used for ingestion, embedding, vector search, and classification.
 
 ---
 
-## 🏗️ How It Works
+## Problem It Solves
 
-```text
-[Offline Ingestion]
-  CIFAR-10 Dataset ──▶ CLIP Embedder (512-d) ──▶ ChromaDB (./chroma_db)
+Traditional supervised image classifiers require a fixed list of classes and a large, labeled dataset for each class. Adding a new class usually means collecting examples, preparing training data, retraining the model, and redeploying updated weights.
 
-[Online Inference]
-  User Upload (UI) ──▶ CLIP Embedder (512-d) ──▶ Cosine Top-K Search ──▶ Majority Vote
+This project addresses that limitation by separating **feature extraction** from **class assignment**:
+
+- CLIP creates a visual representation of an image.
+- ChromaDB stores the representation with a human-readable label.
+- Nearest-neighbor search finds the closest known examples.
+- A majority vote over the nearest neighbors determines the predicted class.
+
+This approach is useful for fast prototypes, internal image catalogs, domain-specific classification experiments, and applications where the available categories change frequently.
+
+---
+
+## What Makes It Unique
+
+- **Zero retraining:** Add a class with one reference image and use it immediately.
+- **Small local footprint:** No cloud classifier API is required for inference.
+- **Persistent index:** Embeddings and labels are stored in `./chroma_db`.
+- **Semantic similarity:** The CLIP embedding model captures visual and semantic image features.
+- **Simple extensibility:** New labels can be added through the UI or Python methods.
+- **Testable architecture:** The embedder, vector store, classifier, and ingestion logic are separated and covered by unit tests.
+
+> **Zero-shot behavior vs. fixed labels:** The underlying CLIP model is not trained on this application's newly submitted labels. Instead, new labels are represented by reference-image embeddings and classified through nearest-neighbor retrieval.
+
+---
+
+## Application Preview
+
+![Zero-Shot Image Classifier application](./assets/application-preview.png)
+
+The interface provides:
+
+1. **Generate & Index Embedding** - Upload and label a reference image.
+2. **Classify Image** - Upload a query image and retrieve a predicted class.
+3. **Vector Store Status** - View the number of embeddings in the persisted collection.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Reference or Query Image] --> B[PIL Image Conversion<br/>RGB]
+    B --> C[CLIP ViT-B-32<br/>512-D Embedding]
+    C --> D{Operation}
+
+    D -->|Reference Image| E[Class Label + Image ID]
+    E --> F[ChromaDB Collection<br/>Cosine HNSW]
+
+    D -->|Query Image| G[Vector Similarity Query]
+    F --> G
+    G --> H[Top 5 Nearest Neighbors]
+    H --> I[Label Majority Vote]
+    I --> J[Predicted Label + Confidence]
+
+    K[CIFAR-10 Ingestion] --> C
 ```
 
-1. **Embed:** Images are projected into a 512-dimensional semantic vector space using `clip-ViT-B-32`.
-2. **Search:** ChromaDB runs an HNSW cosine similarity query to retrieve the top-K closest visual neighbors.
-3. **Predict:** A weighted majority vote across the retrieved neighbors outputs the predicted class alongside confidence scores and visual matches.
+### Components
 
----
+| Component | Responsibility |
+| --- | --- |
+| `app.py` | Streamlit interface for indexing and classification |
+| `src/embedder.py` | Loads CLIP and creates 512-dimensional image embeddings |
+| `src/vector_store.py` | Persists and queries vectors in ChromaDB |
+| `src/classifier.py` | Runs k-NN retrieval and majority-vote classification |
+| `src/ingest.py` | Seeds ChromaDB with a configurable CIFAR-10 sample |
+| `tests/` | Unit tests for embedding, ingestion, storage, and classification |
 
-## 🧰 Tech Stack
+### Workflow
 
-| Layer | Technology | Role |
-| :--- | :--- | :--- |
-| **Embeddings** | `sentence-transformers` (`clip-ViT-B-32`) | Generates 512-d image vectors |
-| **Vector Store** | `chromadb` (Persistent SQLite + HNSW) | Stores & queries embeddings via cosine distance |
-| **Dataset** | Hugging Face `datasets` (`uoft-cs/cifar10`) | Seeds initial benchmark categories |
-| **Frontend** | `streamlit` | Interactive upload, similarity explorer & live labeling UI |
-| **Testing** | `pytest` & `unittest.mock` | Fast, deterministic unit test suite |
+#### Indexing workflow
 
----
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Streamlit UI
+    participant Embedder as CLIP Embedder
+    participant Store as ChromaDB
 
-## 📂 Project Structure
-
-```text
-├── app.py                  # Streamlit web interface
-├── src/
-│   ├── embedder.py         # CLIP ViT-B-32 wrapper
-│   ├── vector_store.py     # ChromaDB client & k-NN search logic
-│   ├── pipeline.py         # End-to-end ingestion & classification pipeline
-│   └── ingest.py           # CLI script to seed CIFAR-10 vectors
-├── tests/                  # 15 isolated unit tests (mocks + in-memory DB)
-└── requirements.txt        # Project dependencies
+    User->>UI: Upload reference image and label
+    UI->>Embedder: Convert image to RGB embedding
+    Embedder-->>UI: 512-D float vector
+    UI->>Store: Upsert ID, embedding, and label
+    Store-->>UI: Index confirmation
 ```
 
+#### Classification workflow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Streamlit UI
+    participant Embedder as CLIP Embedder
+    participant Store as ChromaDB
+    participant Classifier as Vector Classifier
+
+    User->>UI: Upload query image
+    UI->>Embedder: Create query embedding
+    Embedder-->>Classifier: 512-D float vector
+    Classifier->>Store: Query 5 nearest vectors
+    Store-->>Classifier: IDs, labels, and cosine distances
+    Classifier->>Classifier: Majority vote over neighbor labels
+    Classifier-->>UI: Predicted label and vote confidence
+```
+
+### Prediction Method
+
+The classifier queries the five nearest stored vectors by default. It counts the labels of those neighbors and selects the most common label:
+
+```text
+confidence = number of neighbors with predicted label / number of returned neighbors
+```
+
+For example, three matching labels among five neighbors produce a vote confidence of `60%`. This value represents agreement among the returned neighbors, not a calibrated probability.
+
 ---
 
-## 🚀 Quick Start
+## User Guide
 
-### 1. Set up your virtual environment
+### 1. Install prerequisites
+
+- Python 3.10 or newer
+- Internet access for the first CLIP or CIFAR-10 model/data download
+- Enough disk space for the model cache and ChromaDB index
+
+### 2. Create and activate a virtual environment
+
+From this project directory:
+
 ```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-### 2. Run the unit test suite
-Executes in seconds using mocks and an in-memory vector store—no model downloads needed:
-```powershell
-pytest -v
-```
+### 3. Seed the vector store
 
-### 3. Seed ChromaDB with CIFAR-10 vectors
+The default ingestion command downloads 200 CIFAR-10 training examples, creates embeddings, and persists them in `./chroma_db`.
+
 ```powershell
 python -m src.ingest
 ```
 
-### 4. Launch the Streamlit app
+To seed a different number of examples, use the Python API:
+
+```powershell
+python -c "from src.ingest import ingest_cifar10; ingest_cifar10(sample_size=500)"
+```
+
+### 4. Start the application
+
 ```powershell
 streamlit run app.py
 ```
+
+Open the local URL shown in the terminal, usually `http://localhost:8501`.
+
+### 5. Add a new class
+
+1. Open **Generate & Index Embedding**.
+2. Upload a PNG, JPG, or JPEG reference image.
+3. Enter a class label, such as `Golden Retriever` or `Invoice`.
+4. Select **Generate & Save Embedding**.
+5. The image is converted to a 512-dimensional vector and stored with the label.
+
+### 6. Classify an image
+
+1. Open **Classify Image**.
+2. Upload an unseen PNG, JPG, or JPEG image.
+3. Select **Run Classification**.
+4. Review the predicted class and majority-vote confidence.
+
+The sidebar displays the number of vectors currently stored in the collection.
+
+---
+
+## Technical Guide
+
+### Project structure
+
+```text
+zero-shot-image-classifier/
+├── app.py                  # Streamlit application
+├── assets/
+│   └── application-preview.png
+├── chroma_db/              # Persisted local vector database
+├── requirements.txt        # Runtime and test dependencies
+├── src/
+│   ├── classifier.py       # k-NN majority-vote classifier
+│   ├── embedder.py         # CLIP embedding wrapper
+│   ├── ingest.py           # CIFAR-10 ingestion entry point
+│   └── vector_store.py     # ChromaDB persistence and search
+└── tests/
+    ├── test_classifier.py
+    ├── test_embedder.py
+    ├── test_ingest.py
+    └── test_vector_store.py
+```
+
+### Core technologies
+
+| Layer | Technology | Purpose |
+| --- | --- | --- |
+| Embedding model | `sentence-transformers`, `clip-ViT-B-32` | Converts PIL images into 512-D vectors |
+| Vector database | ChromaDB | Persists vectors, metadata, and cosine HNSW search |
+| Dataset | Hugging Face `datasets` | Supplies CIFAR-10 reference images |
+| UI | Streamlit | Provides upload, indexing, and prediction workflows |
+| Image handling | Pillow | Normalizes images to RGB |
+| Testing | pytest | Covers isolated components and error cases |
+
+### Embedding configuration
+
+`ImageEmbedder` checks `./models/clip-ViT-B-32` first. If that directory exists, it loads the model with `local_files_only=True`. Otherwise, it loads `clip-ViT-B-32` through Sentence Transformers.
+
+Every image is converted to RGB before encoding. The returned vector is converted from NumPy data to a Python list of 512 floats.
+
+### Vector database configuration
+
+`ImageVectorStore` uses:
+
+- Collection: `image_classes`
+- Persistence directory: `./chroma_db`
+- Distance metric: cosine similarity
+- Metadata field: `label`
+- Query method: nearest-neighbor search
+
+The `upsert` operation uses a generated UUID or CIFAR-10 image ID as the record key. Reusing an existing ID replaces that record.
+
+### Python API example
+
+```python
+from PIL import Image
+
+from src.embedder import ImageEmbedder
+from src.vector_store import ImageVectorStore
+from src.classifier import VectorImageClassifier
+
+embedder = ImageEmbedder()
+store = ImageVectorStore()
+classifier = VectorImageClassifier(
+    embedder=embedder,
+    vector_store=store,
+    top_k=5,
+)
+
+reference = Image.open("reference.jpg")
+embedding = embedder.embed_image(reference)
+store.add_images(
+    ids=["example_1"],
+    embeddings=[embedding],
+    labels=["Example Category"],
+)
+
+query = Image.open("query.jpg")
+prediction = classifier.predict(query)
+print(prediction)
+```
+
+### Running tests
+
+```powershell
+python -m pytest -v
+```
+
+The tests isolate model and database behavior where possible, including mocked Sentence Transformers, stub embeddings, and in-memory vector stores.
+
+### Resetting the index
+
+Use the vector store API to clear all records:
+
+```python
+from src.vector_store import ImageVectorStore
+
+ImageVectorStore().clear()
+```
+
+Deleting `./chroma_db` while the application is stopped will also remove the persisted collection. Re-run ingestion or add labels again to rebuild it.
+
+---
+
+## Limitations
+
+- Classification accuracy depends on the quality and diversity of the reference images.
+- The confidence score is a neighbor-vote proportion, not a calibrated model probability.
+- The default ingestion script seeds only 200 CIFAR-10 examples.
+- ChromaDB and the CLIP model cache add local disk usage.
+- The first model download requires network access unless a local model is already present.
+
+## License
+
+MIT License

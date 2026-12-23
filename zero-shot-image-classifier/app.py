@@ -8,7 +8,7 @@ from src.classifier import VectorImageClassifier
 
 # --- PAGE CONFIG ---
 st.set_page_config(
-    page_title="VisionVault | Image Similarity & Classifier",
+    page_title="Zero-Shot Image Classifier",
     page_icon="🔍",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -34,8 +34,9 @@ st.markdown(
     }
     .main-header p {
         color: #94A3B8;
-        margin: 0.35rem 0 0 0;
+        margin: 0.5rem 0 0 0;
         font-size: 1rem;
+        line-height: 1.5;
     }
     /* Styled prediction banner */
     .prediction-card {
@@ -99,8 +100,12 @@ with st.sidebar:
 st.markdown(
     """
     <div class="main-header">
-        <h1>🔍 VisionVault AI</h1>
-        <p>Vector-Powered Image Embedding & Similarity Classification Engine</p>
+        <h1>🔍 Zero-Shot Image Classifier</h1>
+        <p>
+            A zero-shot image classifier is a computer vision model that can categorize images
+            into brand-new classes it was never explicitly trained to recognize, without requiring
+            any model retraining or weight updates.
+        </p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -141,7 +146,7 @@ with tab1:
             st.subheader("2. Preview & Vector Output")
             if new_img_file:
                 ref_img = Image.open(new_img_file).convert("RGB")
-                st.image(ref_img, caption=f"File: {new_img_file.name}", width="content")
+                st.image(ref_img, caption=f"File: {new_img_file.name}")
 
                 if save_clicked and new_label.strip():
                     with st.spinner("Extracting features & indexing in ChromaDB..."):
@@ -190,13 +195,12 @@ with tab2:
             st.subheader("2. Classification Result")
             if query_img_file:
                 query_img = Image.open(query_img_file).convert("RGB")
-                st.image(query_img, caption=f"Query: {query_img_file.name}", width="content")
+                st.image(query_img, caption=f"Query: {query_img_file.name}")
 
                 if classify_clicked:
                     with st.spinner("Computing similarity against stored embeddings..."):
                         prediction = classifier.predict(query_img)
 
-                    # Handles both dict responses (e.g. {'label': ..., 'score': ...}) and plain string labels
                     if isinstance(prediction, dict):
                         pred_label = prediction.get("label") or prediction.get("predicted_label") or str(prediction)
                         score = prediction.get("confidence") or prediction.get("score")

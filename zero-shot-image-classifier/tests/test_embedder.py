@@ -15,11 +15,23 @@ def mock_sentence_transformer():
         yield mock_cls, mock_instance
 
 
-def test_init_loads_expected_model_name(mock_sentence_transformer):
-    """Verifies ImageEmbedder passes the configured model name to SentenceTransformer."""
+def test_init_loads_local_model_when_present(mock_sentence_transformer):
+    """Verifies ImageEmbedder loads with local_files_only=True when local weights exist."""
     mock_cls, _ = mock_sentence_transformer
 
-    ImageEmbedder(model_name="clip-ViT-B-32")
+    with patch("src.embedder.os.path.exists", return_value=True):
+        ImageEmbedder(model_path="./models/clip-ViT-B-32")
+
+    mock_cls.assert_called_once_with("./models/clip-ViT-B-32", local_files_only=True)
+
+
+
+def test_init_falls_back_to_hub_when_local_missing(mock_sentence_transformer):
+    """Verifies ImageEmbedder falls back to Hugging Face ID when local folder is missing."""
+    mock_cls, _ = mock_sentence_transformer
+
+    with patch("src.embedder.os.path.exists", return_value=False):
+        ImageEmbedder(model_path="./models/missing-model")
 
     mock_cls.assert_called_once_with("clip-ViT-B-32")
 
