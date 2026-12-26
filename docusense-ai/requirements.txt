@@ -1,0 +1,21 @@
+# Web UI (Gradio 6.x)
+gradio>=6.34.0
+
+# Vector Database & Retrieval Models
+chromadb>=1.5.9
+sentence-transformers>=6.3.0
+transformers>=5.27.1
+huggingface_hub>=2.8.0
+torch>=2.16.0
+numpy>=2.5.5
+
+# Multi-Format Document Ingestion (PDF, HTML, Certificate OCR)
+pymupdf>=2.3
+beautifulsoup4>=4.15.0
+rapidocr-onnxruntime>=1.2.3
+onnxruntime>=1.32.0
+opencv-python>=5.1.0.95
+pillow>=13.0.0
+
+# Testing
+pytest>=9.2.0

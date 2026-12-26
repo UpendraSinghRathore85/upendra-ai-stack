@@ -1,0 +1,12 @@
+﻿# Virtual Environments & Cache
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local DocuSense Vault & Vector DB (Keep personal data private!)
+docusense_db/
+vault_images/
+data/*
+!data/.gitkeep
