@@ -6,10 +6,10 @@ Each project includes its own setup, architecture, and usage instructions. Refer
 
 ## 🚀 Projects
 
-| S.No | Project Name | Problem Solved | Tech Stack | Architecture Overview | Engineering Highlights | Screenshots |
-| ---: | --- | --- | --- | --- | --- | --- |
-| 1 | [Zero-Shot Image Classifier](./zero-shot-image-classifier/) | Add image categories without retraining by comparing query images with labeled reference images using nearest-neighbor classification. | Python, Streamlit, CLIP ViT-B/32, ChromaDB | CLIP → ChromaDB → k-NN → Classification | CLIP image embeddings, cosine similarity search, reference-image k-NN classification, incremental category onboarding, and automated testing. | CIFAR-10 classification screenshot |
-| 2 | [DocuSense AI](./docusense-ai/) | Find relevant information across PDFs, notes, saved web pages, and scanned documents using 6, Sentence Transformers, ChromaDB, RapidOCR | OCR/Parsing → Embeddings → Hybrid Search → Reranking | Multi-format ingestion, offline OCR, semantic search, BM25 + RRF hybrid retrieval, Cross-Encoder reranking, and automated testing. | Search-library screenshot · File-management screenshot |
+| Project | Problem Solved | Tech Stack | Architecture Overview | Screenshots |
+| --- | --- | --- | --- | --- |
+| [Zero-Shot Image Classifier](./zero-shot-image-classifier/) | Add image categories without retraining by comparing query images with labeled reference images using nearest-neighbor classification. | Python, Streamlit, CLIP ViT-B/32, ChromaDB | Labeled reference image → CLIP embedding → ChromaDB → nearest-neighbor vote | [Reference-image indexing](./zero-shot-image-classifier/assets/reference-image-indexing.png) · [CIFAR-10 classification result](./zero-shot-image-classifier/assets/cifar10-classification-result.png) |
+| [DocuSense AI](./docusense-ai/) | Find relevant information across PDFs, notes, saved web pages, and scanned documents using semantic and keyword search. | Python, Gradio, Sentence Transformers, ChromaDB, RapidOCR | Parse/OCR → embeddings + BM25 → RRF fusion → optional reranking | [Search-library screenshot](./docusense-ai/docs/screenshots/search-library.png) · [File-management screenshot](./docusense-ai/docs/screenshots/add-manage-files.png) |
 
 ## 🔐 Local-First Design
 
