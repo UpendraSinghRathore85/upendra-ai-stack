@@ -1,7 +1,12 @@
-# 🔒 DocuSense AI
-### 100% Local. Offline Intelligence for Your Personal Files.
+<p align="center">
+  <img src="assets/docusense-logo.svg" alt="DocuSense.ai logo" width="96" height="96">
+</p>
+<h1 align="center">DocuSense.ai</h1>
+<p align="center">
+  <em>100% Local. Offline Intelligence for Your Personal Files.</em>
+</p>
 
-**DocuSense AI** is an air-gapped, local-first semantic search and retrieval engine for personal files—including **PDFs, saved HTML web pages, Markdown/text notes, and scanned training certificate images**.
+**DocuSense AI** is a local-first semantic search and retrieval engine for personal files—including **PDFs, saved HTML web pages, Markdown/text notes, and scanned training certificate images**. After its model weights are cached, it can run offline.
 
 ---
 
@@ -10,7 +15,7 @@
 * **Fragmented File Formats:** Personal knowledge is scattered across PDF guides, saved web tutorials (`.html`), Markdown notes, and image-based training certificates (`.png`/`.jpg`) whose text is trapped inside pixels.
 * **Cloud Privacy Risks:** Uploading sensitive certificates, personal notes, or internal manuals to cloud AI tools exposes private data to third-party servers.
 
-**DocuSense AI solves all three** by running Computer Vision OCR, Dense Text Embeddings, and Cross-Encoder Reranking **100% locally on your CPU**—zero internet, zero API keys, zero data uploads.
+**DocuSense AI solves all three** by running OCR, text embeddings, and optional cross-encoder reranking **locally on your computer**. It requires no API keys and does not upload your documents; internet access may be needed once to download model weights.
 
 ---
 
@@ -70,7 +75,9 @@ docusense-ai/
 ├── docs/
 │   ├── LEARNINGS.md                     # Retrieval tuning notes
 │   ├── architecture.md                  # Detailed architecture notes
-│   └── screenshots/                     # App screenshots used below
+│   └── screenshots/
+│       ├── search-library.png
+│       └── add-manage-files.png
 ├── src/
 │   ├── __init__.py
 │   ├── config.py                        # Model pools, chunk sizes & local paths
@@ -80,6 +87,7 @@ docusense-ai/
 │   └── vector_store.py                  # Per-model ChromaDB collections & search
 ├── tests/
 │   ├── __init__.py
+│   ├── test_app.py                      # Gradio UI handler tests
 │   ├── test_config.py                   # Config & parameter validation tests
 │   ├── test_ingest.py                   # Parser, chunker & OCR unit tests
 │   ├── test_embeddings.py               # Embedding caching & normalization tests
@@ -87,7 +95,8 @@ docusense-ai/
 │   └── test_vector_store.py             # Isolated ChromaDB & retrieval tests
 ├── data/                                # Local test files (gitignored)
 ├── app.py                               # Gradio 6 local web interface
-├── requirements.txt                     # Pinned project dependencies
+├── streamlit_app.py                     # Separate BGE comparison UI
+├── requirements.txt                     # Project dependency version ranges
 └── README.md
 ```
 
@@ -115,6 +124,8 @@ python -m pytest -v
 ```
 
 ## 📖 User Manual
+
+This guide covers the Gradio app started with `python app.py`.
 
 ### Add documents to your library
 
