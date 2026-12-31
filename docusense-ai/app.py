@@ -244,7 +244,7 @@ def build_ui() -> gr.Blocks:
     default_stats = get_collection_stats(EMBED_MODELS[embed_choices[0]])
     logo_svg = LOGO_PATH.read_text(encoding="utf-8")
 
-    with gr.Blocks(title="DocuSense.ai") as demo:
+    with gr.Blocks(title="DocuSense AI") as demo:
         gr.HTML(
             f"""
             <div class="hero-banner">
@@ -252,7 +252,7 @@ def build_ui() -> gr.Blocks:
                     <div class="brand-logo">{logo_svg}</div>
                     <div>
                         <div class="brand-eyebrow">YOUR PRIVATE KNOWLEDGE LIBRARY</div>
-                        <h1>DocuSense<span>.ai</span></h1>
+                        <h1>DocuSense<span> AI </span></h1>
                         <p>Find the answers hiding in your documents.</p>
                     </div>
                 </div>
