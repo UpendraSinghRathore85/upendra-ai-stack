@@ -1,16 +1,6 @@
-<p align="center">
-  <img src="assets/docusense-logo.svg" alt="DocuSense.ai logo" width="96" height="96">
-</p>
-<h1 align="center">DocuSense.ai</h1>
-<p align="center">
-  <em>100% Local. Offline Intelligence for Your Personal Files.</em>
-</p>
+# DocuSense AI
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
-![Embedding models](https://img.shields.io/badge/Embeddings-BGE%20%2B%20MiniLM-purple)
-![Vector store](https://img.shields.io/badge/Vector%20Store-ChromaDB-orange)
-![UI](https://img.shields.io/badge/UI-Gradio%206-red)
-![Retrieval](https://img.shields.io/badge/Search-Dense%20%2B%20BM25%20%2B%20RRF-2f855a)
+![DocuSense AI overview: local ingestion, hybrid search, and privacy](./assets/docusense-image.jpg)
 
 **DocuSense AI** is a local-first semantic search and retrieval engine that turns your personal files into an instantly searchable private knowledge base:
 
