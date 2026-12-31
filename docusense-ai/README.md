@@ -7,7 +7,7 @@
 * **Multi-Format File Support:** Indexes **PDFs**, **saved HTML web pages**, **Markdown/text notes**, and **scanned training certificate images (`.png`, `.jpg`)** in one unified library.
 * **Built-In OCR & Smart Text Cleanup:** Uses **Optical Character Recognition (OCR)** and automatic post-OCR normalization to extract and repair text trapped inside images and scanned PDFs.
 * **Hybrid Meaning + Keyword Search:** Lets you search certificates, screenshots, and documents by **intent and meaning** or **exact/plural keywords**—not just filenames.
-* **100% Private & Offline-Ready:** Runs entirely on your own machine with zero cloud uploads or API keys once the AI model weights are cached locally.
+* **Local processing:** Document parsing, OCR, embeddings, retrieval, and reranking run on your machine; document contents are not sent to a hosted inference service. Initial setup and uncached model downloads require internet access.
 
 
 
@@ -22,7 +22,7 @@ Finding a specific detail on your computer is frustrating when your files are sc
 * **Online AI Tools Share Your Private Files:** Uploading personal certificates, IDs, or private notes to online AI apps sends your documents to someone else's servers.
 
 **How DocuSense AI Helps:**
-DocuSense AI works like a private search engine on your own computer. It reads words inside photos and scanned documents, understands what you're looking for even if you don't type the exact words, and keeps 100% of your files on your device. Nothing ever leaves your computer, and there are no accounts or subscriptions required.
+DocuSense AI works like a search engine on your own computer. It reads words inside photos and scanned documents and can retrieve passages by meaning as well as keywords. Your indexed documents, OCR, and search stay local; the application does not upload documents to a hosted inference service. On first use, selected model weights may be downloaded from Hugging Face. After dependencies and the required model assets are available locally, the app can run offline.
 
 
 ---
@@ -254,6 +254,20 @@ python -m pytest -v
 
 This guide covers the Gradio app started with `python app.py`.
 
+### Sample input
+
+The app accepts PDFs, saved HTML pages, Markdown/text notes, and scanned images. For a quick text example, save this as `cloud-training.txt`, index it, then search with the question shown:
+
+```text
+Completed the AWS Cloud Practitioner course in 2024.
+```
+
+```text
+Search: Which cloud certification did I complete?
+```
+
+This example demonstrates a query whose wording differs from the indexed passage; actual results depend on the selected models and retrieval settings. For image or scanned-PDF inputs, use a clear image with legible text; OCR quality depends on scan clarity.
+
 ### Add documents to your library
 
 Open **📚 Add & manage files**. Choose **Multiple Files** to browse or drag in documents, or choose **Entire Folder** to select a folder. Supported formats are PDF, HTML (`.html`/`.htm`), Markdown (`.md`), text (`.txt`), and images (`.png`, `.jpg`, `.jpeg`).
@@ -282,7 +296,7 @@ If a search returns no matches, confirm the selected embedding model has indexed
 
 ### Privacy and offline use
 
-Document parsing, OCR, embeddings, search, and reranking run locally. On first use, selected model weights may need to download from Hugging Face and are cached under `%USERPROFILE%\.cache\huggingface\hub`. Once the required weights are cached, the app can be used without an internet connection.
+Document parsing, OCR, embeddings, search, and reranking run locally. The app binds to `127.0.0.1` with Gradio sharing disabled; document contents are not sent to a hosted inference service. On first use, selected embedding or reranker weights may need to download from Hugging Face and are cached under `%USERPROFILE%\.cache\huggingface\hub`. Install dependencies and make required model assets available before going offline; after that, local indexing and search do not require internet access.
 
 ---
 
@@ -331,6 +345,10 @@ python -m pytest -v
 ```
 
 Tests cover configuration, file parsing and OCR, embedding behavior, ChromaDB isolation and hybrid search, reranking, and Gradio handlers. Temporary databases and mocks isolate tests from production data and model downloads where appropriate.
+
+### Performance and relevance metrics
+
+The app reports vector-store indexing time and search-pipeline latency at runtime. Indexing time covers embedding, database writes, and the BM25 refresh, but not file parsing or OCR; search latency includes the optional reranking step. These are machine-, model-, and collection-dependent observations, not benchmark results. No standardized retrieval-relevance score or fixed latency benchmark is currently published; displayed match scores are ranking aids, not calibrated probabilities.
 
 ---
 

@@ -92,8 +92,8 @@ with st.sidebar:
     st.divider()
     st.markdown("### ⚙️ How It Works")
     st.caption(
-        "1. **Generate & Index:** Convert reference images into dense vector embeddings and persist them in ChromaDB.\n\n"
-        "2. **Classify:** Embed a query image and match it against your stored vectors via nearest-neighbor search."
+        "1. **Generate & Index:** Store labeled reference-image embeddings in ChromaDB.\n\n"
+        "2. **Classify:** Match a query-image embedding to its nearest references and predict by majority vote. No text prompts are used."
     )
 
 # --- HERO HEADER ---
@@ -102,9 +102,9 @@ st.markdown(
     <div class="main-header">
         <h1>🔍 Zero-Shot Image Classifier</h1>
         <p>
-            A zero-shot image classifier is a computer vision model that can categorize images
-            into brand-new classes it was never explicitly trained to recognize, without requiring
-            any model retraining or weight updates.
+            Add image categories without retraining: index labeled reference images, then classify
+            query images by nearest-neighbor voting. Unlike text-prompt zero-shot classification,
+            this app requires reference-image examples.
         </p>
     </div>
     """,
@@ -176,7 +176,7 @@ with tab2:
     with col_query:
         with st.container(border=True):
             st.subheader("1. Upload Query Image")
-            st.caption("Upload an unseen image to find its closest match in ChromaDB.")
+            st.caption("Compare a query image with labeled reference images in your local ChromaDB index.")
 
             query_img_file = st.file_uploader(
                 "Choose an image to classify",
@@ -218,6 +218,6 @@ with tab2:
                         unsafe_allow_html=True,
                     )
                     if score is not None:
-                        st.metric("Similarity / Confidence", f"{float(score):.2%}")
+                        st.metric("Neighbor Vote Agreement", f"{float(score):.2%}")
             else:
                 st.info("Upload a query image on the left and click **Run Classification** to see results.")

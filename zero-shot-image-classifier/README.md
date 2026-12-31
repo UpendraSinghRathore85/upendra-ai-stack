@@ -8,11 +8,13 @@
 
 ## Introduction
 
-The **Zero-Shot Image Classifier** is a local-first computer vision application for classifying images without training a new neural network for every new label.
+The **Zero-Shot Image Classifier** is a local-first computer vision application for adding image categories without retraining a neural network. It embeds labeled reference images and classifies a query image by finding its nearest references and voting on their labels.
 
-It converts images into semantic embeddings with a CLIP model, stores those embeddings in ChromaDB, and compares a query image with the nearest stored examples. Users can index a new reference image and class label directly from the web interface; the next query can then classify against that new category.
+It converts images into visual embeddings with CLIP, stores those embeddings and labels in ChromaDB, and compares each query image with the nearest stored examples. Users can index reference images and labels directly from the web interface; subsequent queries can be classified against those categories.
 
 The application includes both a Streamlit UI and a Python API that can be used for ingestion, embedding, vector search, and classification.
+
+> **What “zero-shot” means here:** This application does not classify from text prompts such as `"a photo of a cat"`. Unlike CLIP's text-based zero-shot classification, it compares the query image to **labeled reference images** and predicts by nearest-neighbor majority vote. Here, “zero-shot” means new categories can be added without retraining the classifier; representative reference images are still required.
 
 ---
 
@@ -27,7 +29,7 @@ This project addresses that limitation by separating **feature extraction** from
 - Nearest-neighbor search finds the closest known examples.
 - A majority vote over the nearest neighbors determines the predicted class.
 
-This approach is useful for fast prototypes, internal image catalogs, domain-specific classification experiments, and applications where the available categories change frequently.
+This approach is useful for fast prototypes, internal image catalogs, domain-specific classification experiments, and applications where the available categories change frequently. A reference image should represent the category well; adding more varied references can improve coverage.
 
 ---
 
@@ -36,7 +38,7 @@ This approach is useful for fast prototypes, internal image catalogs, domain-spe
 - **Zero retraining:** Add a class with one reference image and use it immediately.
 - **Small local footprint:** No cloud classifier API is required for inference.
 - **Persistent index:** Embeddings and labels are stored in `./chroma_db`.
-- **Semantic similarity:** The CLIP embedding model captures visual and semantic image features.
+- **Visual similarity:** CLIP embeddings make it possible to retrieve visually related reference images without using text labels as model prompts.
 - **Simple extensibility:** New labels can be added through the UI or Python methods.
 - **Testable architecture:** The embedder, vector store, classifier, and ingestion logic are separated and covered by unit tests.
 
@@ -44,9 +46,17 @@ This approach is useful for fast prototypes, internal image catalogs, domain-spe
 
 ---
 
-## Application Preview
+## Application Screenshots
 
-![Zero-Shot Image Classifier application](./assets/application-preview.png)
+**Add a labeled reference image**
+
+![Reference-image indexing screen](./assets/reference-image-indexing.png)
+
+**Classify a CIFAR-10 test image**
+
+![CIFAR-10 dog test image classified with 60% neighbor-vote agreement](./assets/cifar10-classification-result.png)
+
+This is one example run, not an accuracy benchmark. The displayed percentage is the share of the five nearest stored references that voted for the predicted label.
 
 The interface provides:
 
@@ -136,7 +146,7 @@ For example, three matching labels among five neighbors produce a vote confidenc
 
 ---
 
-## User Guide
+## User Manual
 
 ### 1. Install prerequisites
 
@@ -177,7 +187,7 @@ streamlit run app.py
 
 Open the local URL shown in the terminal, usually `http://localhost:8501`.
 
-### 5. Add a new class
+### 5. Add a reference image and label
 
 1. Open **Generate & Index Embedding**.
 2. Upload a PNG, JPG, or JPEG reference image.
@@ -185,14 +195,33 @@ Open the local URL shown in the terminal, usually `http://localhost:8501`.
 4. Select **Generate & Save Embedding**.
 5. The image is converted to a 512-dimensional vector and stored with the label.
 
-### 6. Classify an image
+See the **Add a labeled reference image** screenshot above.
+
+### 6. Classify a query image
 
 1. Open **Classify Image**.
-2. Upload an unseen PNG, JPG, or JPEG image.
+2. Upload a query PNG, JPG, or JPEG image.
 3. Select **Run Classification**.
 4. Review the predicted class and majority-vote confidence.
 
 The sidebar displays the number of vectors currently stored in the collection.
+See the **Classify a CIFAR-10 test image** screenshot above.
+
+### Sample input
+
+Use one image as a reference and another image to classify. For example, index a dog photo with the label `dog`, then upload a different dog photo as the query. The query is matched to the stored reference images; it is not compared with a text prompt.
+
+To try the local CIFAR-10 test set, seed the reference collection first if it is empty:
+
+```powershell
+python -m src.ingest
+```
+
+Then open **Classify Image** and choose `D:\git_repos\CIFAR-10-images\test\dog\0000.jpg`. In this example run, the app predicted `dog` with `60%` neighbor-vote agreement. This is a single demonstration, not a held-out accuracy result; the image is used as a query and is not added to the reference index.
+
+### Privacy and internet access
+
+Image embedding, vector search, and classification run locally; the app does not send images to a hosted inference API. Internet access is needed to install dependencies and, unless already cached or available under `./models/clip-ViT-B-32`, download the CLIP model. The optional CIFAR-10 ingestion command also downloads its dataset. Once these assets are present locally, classification does not require internet access.
 
 ---
 
@@ -204,7 +233,9 @@ The sidebar displays the number of vectors currently stored in the collection.
 zero-shot-image-classifier/
 ├── app.py                  # Streamlit application
 ├── assets/
-│   └── application-preview.png
+│   ├── application-preview.png
+│   ├── cifar10-classification-result.png
+│   └── reference-image-indexing.png
 ├── chroma_db/              # Persisted local vector database
 ├── requirements.txt        # Runtime and test dependencies
 ├── src/
@@ -306,7 +337,8 @@ Deleting `./chroma_db` while the application is stopped will also remove the per
 - The confidence score is a neighbor-vote proportion, not a calibrated model probability.
 - The default ingestion script seeds only 200 CIFAR-10 examples.
 - ChromaDB and the CLIP model cache add local disk usage.
-- The first model download requires network access unless a local model is already present.
+- No held-out accuracy or latency benchmark is currently published; results depend on the reference set and machine.
+- Initial dependency, model, or optional CIFAR-10 downloads require network access unless the assets are already available locally.
 
 ## License
 
