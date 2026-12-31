@@ -8,5 +8,6 @@ __pycache__/
 # Local DocuSense Vault & Vector DB (Keep personal data private!)
 docusense_db/
 vault_images/
+/chroma_vault/
 data/*
 !data/.gitkeep

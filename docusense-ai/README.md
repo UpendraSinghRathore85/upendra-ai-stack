@@ -65,6 +65,12 @@ docusense-ai/
 │   ├── copilot-instructions.md          # Architecture, venv & strict offline rules
 │   └── instructions/
 │       └── tests.instructions.md        # Pytest isolation & coverage standards
+├── assets/
+│   └── docusense-logo.svg               # DocuSense.ai brand mark
+├── docs/
+│   ├── LEARNINGS.md                     # Retrieval tuning notes
+│   ├── architecture.md                  # Detailed architecture notes
+│   └── screenshots/                     # App screenshots used below
 ├── src/
 │   ├── __init__.py
 │   ├── config.py                        # Model pools, chunk sizes & local paths
@@ -85,36 +91,64 @@ docusense-ai/
 └── README.md
 ```
 
----
+## 🚀 Get Started
 
-## 🚀 Setup & Usage Instructions
-
-### 1. Activate Virtual Environment & Install Dependencies
-From the `docusense-ai/` directory:
+From the `docusense-ai/` directory, activate the repository virtual environment and install dependencies:
 
 ```powershell
 ..\venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
 
-### 2. Run Unit Tests
-Verify all 5 modules using `pytest` (runs completely isolated using temporary directories):
+Run the app:
 
-```powershell
-pytest -v
-```
-
-### 3. Launch DocuSense AI
 ```powershell
 python app.py
 ```
-Open **`http://127.0.0.1:7860`** in your browser.
 
-### 4. How to Use the App
-1. **Select Models (Left Panel):** Pick an **Embedding Model** (each creates its own isolated ChromaDB collection) and a **Stage-2 Reranker**.
-2. **Index Your Files:** Drag and drop `.pdf`, `.html`, `.md`, `.txt`, or certificate images (`.png`, `.jpg`) and click **Index into Selected Collection**.
-3. **Search by Meaning (Right Panel):** Ask a natural-language question (e.g., *"When did I complete my cloud training?"*), optionally filter by file type, and view ranked citations alongside matched certificate previews.
-4. **Run Strictly Offline:** After your first run caches model weights to `%USERPROFILE%\.cache\huggingface\hub`, you can turn off Wi-Fi completely and search 100% offline.
+Open **http://127.0.0.1:7860**. The app binds to your local machine and does not create a public share link.
+
+Run the unit tests from the same directory with:
+
+```powershell
+python -m pytest -v
+```
+
+## 📖 User Manual
+
+### Add documents to your library
+
+Open **📚 Add & manage files**. Choose **Multiple Files** to browse or drag in documents, or choose **Entire Folder** to select a folder. Supported formats are PDF, HTML (`.html`/`.htm`), Markdown (`.md`), text (`.txt`), and images (`.png`, `.jpg`, `.jpeg`).
+
+Click **Add files to my library** and follow the **Indexing status** message. The app extracts text, splits it into searchable chunks, and indexes those chunks in the local library. Images are OCR-scanned; matched image files can appear in the search preview gallery.
+
+![DocuSense.ai Add & manage files screen](docs/screenshots/add-manage-files.png)
+
+### Search your library
+
+Open **🔎 Search your library**, type a question in natural language, then click **Search my library** or press Enter. The **Try asking** examples can populate a sample question. Use **Search in** to restrict results by file type and **Number of results** to adjust how many matches are shown.
+
+![DocuSense.ai Search your library screen](docs/screenshots/search-library.png)
+
+Each result shows its source file, type, location, match score, and a relevant text excerpt. If an image file matched, its preview appears below the results.
+
+### Adjust search quality
+
+In **📚 Add & manage files → Search quality**:
+
+- **Embedding model** selects the vector model and its separate library. A newly selected model has its own collection, so index your files into it before searching.
+- **Result ranking** chooses a reranker, or **None (Vector Search Only)** to skip reranking.
+- **Minimum match confidence** hides results below the selected score. Lower it to show more possible matches; raise it to hide weaker ones.
+
+If a search returns no matches, confirm the selected embedding model has indexed files, set **Search in** to **All**, try a more descriptive question, or lower the minimum match confidence.
+
+### Clear a library
+
+**Clear library** deletes the indexed chunks from the collection for the currently selected embedding model. It does not delete the original files from your computer or clear collections belonging to other embedding models.
+
+### Privacy and offline use
+
+Document parsing, OCR, embeddings, search, and reranking run locally. On first use, selected model weights may need to download from Hugging Face and are cached under `%USERPROFILE%\.cache\huggingface\hub`. Once the required weights are cached, the app can be used without an internet connection.
 
 ---
 

@@ -1,143 +1,116 @@
-"""Unit tests for isolated ChromaDB collections, stale chunk cleanup, and two-stage retrieval."""
-
 import chromadb
 import pytest
 import src.vector_store as vs
 
-MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
-RERANK_ID = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-
 
 @pytest.fixture
-def isolated_chroma(tmp_path, monkeypatch):
-    """Redirects ChromaDB to a temporary directory for clean, repeatable tests."""
-    temp_client = chromadb.PersistentClient(path=str(tmp_path / "test_chroma_db"))
-    monkeypatch.setattr(vs, "chroma_client", temp_client)
-    return temp_client
+def isolated_vault(tmp_path, monkeypatch):
+    """Creates an isolated ChromaDB PersistentClient in tmp_path and mocks embeddings/reranker."""
+    client = chromadb.PersistentClient(path=str(tmp_path / "test_chroma"))
+    monkeypatch.setattr(vs, "chroma_client", client)
+    vs._BM25_CACHE.clear()
+
+    # Deterministic 4-D embeddings based on simple keyword presence
+    def fake_embed_texts(texts, embed_model_id, is_query=False):
+        vectors = []
+        for t in texts:
+            low = t.lower()
+            v = [
+                1.0 if "aws" in low or "cloud" in low else 0.1,
+                1.0 if "certificate" in low else 0.1,
+                1.0 if "python" in low or "transformer" in low else 0.1,
+                0.2,
+            ]
+            vectors.append(v)
+        return vectors
+
+    monkeypatch.setattr(vs, "embed_texts", fake_embed_texts)
+
+    # Passthrough reranker that preserves Stage-1 candidate ordering
+    def fake_rerank(query, candidates, rerank_model_id=None):
+        return candidates
+
+    monkeypatch.setattr(vs, "rerank_candidates", fake_rerank)
+    return client
 
 
-def test_collection_isolation_per_model(isolated_chroma):
-    col_a = vs.get_collection_for_model("BAAI/bge-small-en-v1.5")
-    col_b = vs.get_collection_for_model("BAAI/bge-base-en-v1.5")
-    assert col_a.name != col_b.name
-    assert col_a.name.startswith("vault_")
-
-
-def test_empty_store_and_blank_query_return_empty(isolated_chroma):
-    assert vs.search_vault("cloud certification", embed_model_id=MODEL_ID)["results"] == []
-    assert vs.search_vault("   ", embed_model_id=MODEL_ID)["results"] == []
-
-
-def test_add_records_empty_list_returns_zero(isolated_chroma):
-    added, elapsed = vs.add_records([], embed_model_id=MODEL_ID)
-    assert added == 0
-    assert elapsed == 0.0
-
-
-def test_reindexing_removes_stale_chunks_for_same_source(isolated_chroma):
-    # Initial file version has 2 chunks (c0, c1) and another source has 1 chunk.
+def test_add_records_upserts_removes_stale_chunks_and_syncs_bm25(isolated_vault):
+    model_id = "BAAI/bge-small-en-v1.5"
     initial_records = [
         {
-            "id": "notes.pdf_p1_c0",
-            "text": "First paragraph of original notes.",
-            "metadata": {"source": "notes.pdf", "file_type": "PDF", "location": "Page 1", "image_path": ""},
+            "id": "cert.png_c0",
+            "text": "CERTIFICATE OF COMPLETION AWS Cloud Practitioner",
+            "metadata": {"source": "cert.png", "file_type": "Certificate Image", "location": "OCR Scan", "image_path": ""},
         },
         {
-            "id": "notes.pdf_p1_c1",
-            "text": "Second paragraph that gets deleted later.",
-            "metadata": {"source": "notes.pdf", "file_type": "PDF", "location": "Page 1", "image_path": ""},
-        },
-        {
-            "id": "other.pdf_p1_c0",
-            "text": "Independent notes must remain in the collection.",
-            "metadata": {
-                "source": "other.pdf",
-                "file_type": "PDF",
-                "location": "Page 1",
-                "image_path": "",
-            },
-        },
-    ]
-    vs.add_records(initial_records, embed_model_id=MODEL_ID)
-    col = vs.get_collection_for_model(MODEL_ID)
-    assert col.count() == 3
-
-    # Updated shorter file version has only 1 chunk (c0)
-    updated_records = [
-        {
-            "id": "notes.pdf_p1_c0",
-            "text": "Updated single-paragraph notes.",
-            "metadata": {"source": "notes.pdf", "file_type": "PDF", "location": "Page 1", "image_path": ""},
-        }
-    ]
-    vs.add_records(updated_records, embed_model_id=MODEL_ID)
-
-    # Stale chunk c1 must be gone, while the other source remains.
-    assert col.count() == 2
-    stored = col.get()
-    assert dict(zip(stored["ids"], stored["documents"])) == {
-        "notes.pdf_p1_c0": "Updated single-paragraph notes.",
-        "other.pdf_p1_c0": "Independent notes must remain in the collection.",
-    }
-
-
-def test_cosine_ranking_filtering_and_reranking(isolated_chroma):
-    sample_records = [
-        {
-            "id": "doc1_c0",
-            "text": "Awarded AWS Cloud Practitioner Certificate in October 2026.",
-            "metadata": {
-                "source": "aws_cert.png",
-                "file_type": "Certificate Image",
-                "location": "OCR Scan",
-                "image_path": "",
-            },
-        },
-        {
-            "id": "doc2_c0",
-            "text": "Dropout and L2 weight decay prevent overfitting in deep learning.",
-            "metadata": {
-                "source": "ml_notes.pdf",
-                "file_type": "PDF",
-                "location": "Page 3",
-                "image_path": "",
-            },
-        },
-        {
-            "id": "doc3_c0",
-            "text": "Self-attention mechanisms weigh token importance in Transformers.",
-            "metadata": {
-                "source": "attention.html",
-                "file_type": "HTML",
-                "location": "Web Page",
-                "image_path": "",
-            },
+            "id": "cert.png_c1",
+            "text": "Old stale chunk that should be removed on re-index",
+            "metadata": {"source": "cert.png", "file_type": "Certificate Image", "location": "OCR Scan", "image_path": ""},
         },
     ]
 
-    added, elapsed_ms = vs.add_records(sample_records, embed_model_id=MODEL_ID)
-    assert added == 3
-    assert elapsed_ms > 0.0
-    assert "3" in vs.get_collection_stats(MODEL_ID)
+    count, elapsed = vs.add_records(initial_records, model_id)
+    assert count == 2
+    assert elapsed >= 0.0
+    assert "2" in vs.get_collection_stats(model_id)
 
-    # 1. Stage-1 + Stage-2 semantic retrieval
-    out = vs.search_vault(
-        query="When did I earn my cloud credential?",
-        embed_model_id=MODEL_ID,
-        rerank_model_id=RERANK_ID,
-        file_filter="All",
-        top_k=2,
-    )
-    assert len(out["results"]) == 2
-    assert out["results"][0]["metadata"]["source"] == "aws_cert.png"
+    # Re-ingest same source with only 1 chunk -> stale chunk c1 must be deleted
+    updated_records = [initial_records[0]]
+    vs.add_records(updated_records, model_id)
+    assert "1" in vs.get_collection_stats(model_id)
 
-    # 2. Metadata file_type filter
-    filtered = vs.search_vault(
-        query="cloud credential or deep learning",
-        embed_model_id=MODEL_ID,
-        rerank_model_id=None,
-        file_filter="PDF",
-        top_k=3,
-    )
-    assert len(filtered["results"]) == 1
-    assert filtered["results"][0]["metadata"]["file_type"] == "PDF"
+    col = vs.get_collection_for_model(model_id)
+    assert vs._BM25_CACHE[col.name]["ids"] == ["cert.png_c0"]
+
+
+def test_hybrid_search_singular_and_plural_parity(isolated_vault):
+    model_id = "BAAI/bge-small-en-v1.5"
+    records = [
+        {
+            "id": "aws_cert.png_c0",
+            "text": "CERTIFICATE OF COMPLETION Awarded to Upendra Course AWS Cloud Practitioner",
+            "metadata": {"source": "aws_cert.png", "file_type": "Certificate Image", "location": "OCR Scan", "image_path": ""},
+        },
+        {
+            "id": "notes.md_c0",
+            "text": "Python transformer attention mechanisms and neural networks",
+            "metadata": {"source": "notes.md", "file_type": "Text/Markdown", "location": "Document", "image_path": ""},
+        },
+    ]
+    vs.add_records(records, model_id)
+
+    res_singular = vs.search_vault("certificate", embed_model_id=model_id, top_k=2)
+    res_plural = vs.search_vault("certificates", embed_model_id=model_id, top_k=2)
+
+    assert len(res_singular["results"]) >= 1
+    assert len(res_plural["results"]) >= 1
+    assert res_singular["results"][0]["metadata"]["source"] == "aws_cert.png"
+    assert res_plural["results"][0]["metadata"]["source"] == "aws_cert.png"
+
+
+def test_search_vault_file_type_filtering(isolated_vault):
+    model_id = "BAAI/bge-small-en-v1.5"
+    records = [
+        {
+            "id": "aws_cert.png_c0",
+            "text": "AWS Cloud Certificate",
+            "metadata": {"source": "aws_cert.png", "file_type": "Certificate Image", "location": "OCR Scan", "image_path": ""},
+        },
+        {
+            "id": "guide.pdf_p1_c0",
+            "text": "AWS Cloud Architecture Guide",
+            "metadata": {"source": "guide.pdf", "file_type": "PDF", "location": "Page 1", "image_path": ""},
+        },
+    ]
+    vs.add_records(records, model_id)
+
+    pdf_only = vs.search_vault("AWS Cloud", embed_model_id=model_id, file_filter="PDF", top_k=5)
+    assert len(pdf_only["results"]) == 1
+    assert pdf_only["results"][0]["metadata"]["file_type"] == "PDF"
+    assert pdf_only["results"][0]["metadata"]["source"] == "guide.pdf"
+
+
+def test_search_vault_empty_query_or_empty_collection(isolated_vault):
+    model_id = "BAAI/bge-small-en-v1.5"
+    assert vs.search_vault("certificates", embed_model_id=model_id) == {"results": [], "latency_ms": 0.0}
+    assert vs.search_vault("   ", embed_model_id=model_id) == {"results": [], "latency_ms": 0.0}

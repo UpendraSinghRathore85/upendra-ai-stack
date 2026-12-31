@@ -1,10 +1,9 @@
-"""Gradio 6 local frontend for DocuSense AI."""
+"""Gradio 6 two-tab local frontend for DocuSense AI."""
 
 import html
 import os
-
+from pathlib import Path
 import gradio as gr
-
 from src.config import EMBED_MODELS, RERANK_MODELS
 from src.ingest import process_file
 from src.vector_store import (
@@ -14,39 +13,51 @@ from src.vector_store import (
     search_vault,
 )
 
-SUPPORTED_EXTS = [
-    ".pdf",
-    ".html",
-    ".htm",
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".txt",
-    ".md",
-]
+SUPPORTED_EXTS = [".pdf", ".html", ".htm", ".png", ".jpg", ".jpeg", ".txt", ".md"]
+LOGO_PATH = Path(__file__).parent / "assets" / "docusense-logo.svg"
 
 CUSTOM_CSS = """
 .hero-banner {
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    background: radial-gradient(ellipse at 82% 0%, rgba(56, 189, 248, 0.22), transparent 36%),
+                linear-gradient(125deg, #101a35 0%, #172554 58%, #1e3a8a 100%);
     color: #ffffff;
-    padding: 22px 28px;
-    border-radius: 14px;
-    margin-bottom: 12px;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.15);
+    padding: 26px 30px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
 }
-.hero-banner h1 { margin: 0 0 6px 0; font-size: 1.85rem; font-weight: 700; color: #ffffff !important; }
-.hero-banner p { margin: 0; font-size: 1rem; color: #cbd5e1 !important; }
+.brand-lockup { display: flex; align-items: center; gap: 17px; min-width: 0; }
+.brand-logo { flex: 0 0 64px; width: 64px; height: 64px; }
+.brand-logo svg { display: block; width: 100%; height: 100%; }
+.brand-eyebrow { margin-bottom: 4px; color: #a5f3fc; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em; }
+.hero-banner h1 { margin: 0 0 5px 0; font-size: 2rem; line-height: 1.12; font-weight: 750; color: #ffffff !important; }
+.hero-banner h1 span { color: #67e8f9; }
+.hero-banner p { margin: 0; font-size: 0.98rem; color: #cbd5e1 !important; }
 .privacy-pill {
-    display: inline-block;
-    background: rgba(16, 185, 129, 0.2);
-    border: 1px solid #34d399;
-    color: #6ee7b7;
-    padding: 3px 10px;
-    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 250px;
+    padding: 11px 15px;
+    border: 1px solid rgba(110, 231, 183, 0.35);
+    border-radius: 14px;
+    background: rgba(16, 185, 129, 0.12);
+    color: #d1fae5;
     font-size: 0.78rem;
-    font-weight: 600;
-    margin-bottom: 8px;
+    font-weight: 650;
+    line-height: 1.4;
 }
+.privacy-copy { color: #d1fae5 !important; }
+.privacy-dot { flex: 0 0 9px; width: 9px; height: 9px; border-radius: 50%; background: #34d399; box-shadow: 0 0 12px rgba(52, 211, 153, 0.8); }
+.privacy-copy strong { display: block; color: #a7f3d0 !important; font-size: 0.72rem; font-weight: 500; }
+.section-intro { margin: 2px 0 12px; color: #64748b; font-size: 0.96rem; }
 .result-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
@@ -78,6 +89,12 @@ CUSTOM_CSS = """
     border-radius: 12px;
     color: #475569;
 }
+@media (max-width: 700px) {
+    .hero-banner { align-items: flex-start; flex-direction: column; padding: 22px; }
+    .brand-logo { flex-basis: 54px; width: 54px; height: 54px; }
+    .hero-banner h1 { font-size: 1.7rem; }
+    .privacy-pill { max-width: none; }
+}
 """
 
 
@@ -85,10 +102,7 @@ def handle_indexing(files: list | None, embed_label: str) -> tuple[str, str]:
     """Processes uploaded files/folders and indexes supported formats into ChromaDB."""
     embed_id = EMBED_MODELS[embed_label]
     if not files:
-        return (
-            "⚠️ Please upload at least one supported file or folder.",
-            get_collection_stats(embed_id),
-        )
+        return "⚠️ Please upload at least one supported file or folder.", get_collection_stats(embed_id)
 
     total_chunks = 0
     total_ms = 0.0
@@ -109,10 +123,7 @@ def handle_indexing(files: list | None, embed_label: str) -> tuple[str, str]:
         summary.append(f"• {os.path.basename(file_obj.name)} ({added} chunks)")
 
     if not summary:
-        return (
-            "⚠️ No supported text could be extracted from the selected files.",
-            get_collection_stats(embed_id),
-        )
+        return "⚠️ No supported text could be extracted from the selected files.", get_collection_stats(embed_id)
 
     status = (
         f"✅ Indexed {len(summary)} file(s) ({total_chunks} chunks) in {round(total_ms, 1)} ms:\n"
@@ -121,7 +132,7 @@ def handle_indexing(files: list | None, embed_label: str) -> tuple[str, str]:
     return status, get_collection_stats(embed_id)
 
 
-def handle_clear_collection(embed_label: str) -> tuple[str, str, str, list]:
+def handle_clear_collection(embed_label: str) -> tuple[str, str, str, dict]:
     """Deletes all indexed chunks in the selected model's ChromaDB collection."""
     embed_id = EMBED_MODELS[embed_label]
     col = get_collection_for_model(embed_id)
@@ -129,15 +140,12 @@ def handle_clear_collection(embed_label: str) -> tuple[str, str, str, list]:
     if existing["ids"]:
         col.delete(ids=existing["ids"])
 
-    empty_html = (
-        "<div class='empty-state'>🗑️ Vault cleared. "
-        "Upload and index files to begin searching.</div>"
-    )
+    empty_html = "<div class='empty-state'>🗑️ Vault cleared. Switch to the Ingestion tab to index files.</div>"
     return (
         "🗑️ Cleared all indexed chunks from this model's collection.",
         get_collection_stats(embed_id),
         empty_html,
-        [],
+        gr.update(value=[], visible=False),
     )
 
 
@@ -145,14 +153,11 @@ def _format_search_results(
     matches: list[dict],
     latency_ms: float,
     rerank_id: str | None,
-) -> tuple[str, list[tuple[str, str]]]:
-    """Renders matched results as styled HTML cards and extracts certificate previews."""
+) -> tuple[str, dict]:
+    """Renders matched results as styled HTML cards and updates certificate gallery visibility."""
     cards = [
-        (
-            f"<div style='margin-bottom:10px; color:#475569; font-size:0.9rem;'>"
-            f"🎯 Found <strong>{len(matches)}</strong> relevant match(es) in "
-            f"<strong>{latency_ms} ms</strong></div>"
-        )
+        f"<div style='margin-bottom:10px; color:#475569; font-size:0.9rem;'>"
+        f"🎯 Found <strong>{len(matches)}</strong> relevant match(es) in <strong>{latency_ms} ms</strong></div>"
     ]
     images: list[tuple[str, str]] = []
 
@@ -165,10 +170,7 @@ def _format_search_results(
 
         shift_html = ""
         if rerank_id and item.get("initial_rank") and item["initial_rank"] != rank:
-            shift_html = (
-                f"<span class='badge badge-shift'>"
-                f"↑ Promoted from #{item['initial_rank']}</span>"
-            )
+            shift_html = f"<span class='badge badge-shift'>↑ Promoted from #{item['initial_rank']}</span>"
 
         cards.append(
             f"""
@@ -193,7 +195,8 @@ def _format_search_results(
         if img_path and os.path.exists(img_path):
             images.append((img_path, meta["source"]))
 
-    return "\n".join(cards), images
+    gallery_update = gr.update(value=images, visible=bool(images))
+    return "\n".join(cards), gallery_update
 
 
 def handle_search(
@@ -203,12 +206,12 @@ def handle_search(
     file_filter: str,
     top_k: int | float,
     min_score: float = 15.0,
-) -> tuple[str, list[tuple[str, str]]]:
+) -> tuple[str, dict]:
     """Runs semantic search + reranking and filters out low-relevance noise."""
     if not query or not query.strip():
         return (
             "<div class='empty-state'>⚠️ Type a question or concept above to search your vault.</div>",
-            [],
+            gr.update(value=[], visible=False),
         )
 
     embed_id = EMBED_MODELS[embed_label]
@@ -226,167 +229,190 @@ def handle_search(
         return (
             f"<div class='empty-state'>"
             f"<strong>No relevant matches found above {int(min_score)}% confidence.</strong><br>"
-            f"Try rephrasing your question, indexing more documents, or lowering the "
-            f"Relevance Threshold."
+            f"Try rephrasing your question, indexing files in the <b>Ingestion &amp; Settings</b> tab, "
+            f"or lowering the confidence threshold."
             f"</div>",
-            [],
+            gr.update(value=[], visible=False),
         )
 
     return _format_search_results(matches, out["latency_ms"], rerank_id)
 
-
 def build_ui() -> gr.Blocks:
-    """Constructs and wires the polished Gradio Blocks interface."""
+    """Constructs the two-tab Gradio 6 Blocks interface."""
     embed_choices = list(EMBED_MODELS.keys())
     rerank_choices = list(RERANK_MODELS.keys())
+    default_stats = get_collection_stats(EMBED_MODELS[embed_choices[0]])
+    logo_svg = LOGO_PATH.read_text(encoding="utf-8")
 
-    with gr.Blocks(title="DocuSense AI") as demo:
+    with gr.Blocks(title="DocuSense.ai") as demo:
         gr.HTML(
-            """
+            f"""
             <div class="hero-banner">
-                <div class="privacy-pill">🔒 100% Local • Air-Gapped • Zero Cloud</div>
-                <h1>DocuSense AI</h1>
-                <p>100% Local. Offline Intelligence for Your Personal Files.</p>
+                <div class="brand-lockup">
+                    <div class="brand-logo">{logo_svg}</div>
+                    <div>
+                        <div class="brand-eyebrow">YOUR PRIVATE KNOWLEDGE LIBRARY</div>
+                        <h1>DocuSense<span>.ai</span></h1>
+                        <p>Find the answers hiding in your documents.</p>
+                    </div>
+                </div>
+                <div class="privacy-pill">
+                    <span class="privacy-dot"></span>
+                    <span class="privacy-copy">Private by design<strong>Your files stay on this device</strong></span>
+                </div>
             </div>
             """
         )
 
-        with gr.Row():
-            with gr.Column(scale=1):
+        with gr.Tabs():
+            with gr.Tab("🔎 Search your library"):
+                gr.Markdown("### What would you like to find?")
+                gr.Markdown(
+                    "Ask in your own words. DocuSense searches your indexed files for relevant answers.",
+                    elem_classes=["section-intro"],
+                )
                 with gr.Group():
-                    gr.Markdown("### 📂 Add Files to Vault")
-                    upload_mode = gr.Radio(
-                        choices=["Multiple Files", "Entire Folder"],
-                        value="Multiple Files",
-                        label="Selection Mode",
-                    )
-                    file_input = gr.File(
-                        label="Select Files (Ctrl+A / Ctrl+Click) or Drag & Drop",
-                        file_count="multiple",
-                        file_types=SUPPORTED_EXTS,
-                    )
                     with gr.Row():
-                        index_btn = gr.Button(
-                            "⚡ Index into Vault", variant="primary", scale=2
+                        query_input = gr.Textbox(
+                            label="Your question",
+                            placeholder="e.g. When did I earn my cloud certification?",
+                            scale=4,
                         )
-                        clear_btn = gr.Button(
-                            "🗑️ Clear Vault", variant="secondary", scale=1
-                        )
+                        search_btn = gr.Button("🔎 Search my library", variant="primary", scale=1)
 
-                    index_status = gr.Textbox(label="Indexing Activity", lines=4, interactive=False)
-                    stats_md = gr.Markdown(
-                        value=get_collection_stats(EMBED_MODELS[embed_choices[0]])
-                    )
-
-                with gr.Accordion("⚙️ AI Engine & Retrieval Settings", open=False):
-                    embed_dropdown = gr.Dropdown(
-                        choices=embed_choices,
-                        value=embed_choices[0],
-                        label="Embedding Model (Isolated Collection)",
-                    )
-                    rerank_dropdown = gr.Dropdown(
-                        choices=rerank_choices,
-                        value=rerank_choices[1],
-                        label="Stage-2 Cross-Encoder Reranker",
-                    )
-                    min_score_slider = gr.Slider(
-                        minimum=0,
-                        maximum=80,
-                        value=15,
-                        step=5,
-                        label="Min Confidence Threshold (%) — Hides Irrelevant Matches",
+                    gr.Examples(
+                        examples=[
+                            ["When did I earn my cloud certification?"],
+                            ["What does my study guide say about overfitting?"],
+                            ["Summarize the key ideas in my saved articles."],
+                        ],
+                        inputs=query_input,
+                        label="Try asking",
                     )
 
-            with gr.Column(scale=2):
-                with gr.Group():
-                    query_input = gr.Textbox(
-                        label="🔍 Search Your Knowledge Vault by Meaning",
-                        placeholder=(
-                            "e.g., When did I earn my cloud certification? or "
-                            "How to prevent overfitting?"
-                        ),
-                    )
                     with gr.Row():
                         file_filter = gr.Radio(
-                            choices=[
-                                "All",
-                                "PDF",
-                                "HTML",
-                                "Certificate Image",
-                                "Text/Markdown",
-                            ],
+                            choices=["All", "PDF", "HTML", "Certificate Image", "Text/Markdown"],
                             value="All",
-                            label="Filter by File Type",
+                            label="Search in",
+                            scale=3,
                         )
                         top_k = gr.Slider(
-                            minimum=1, maximum=10, value=3, step=1, label="Max Results"
+                            minimum=1,
+                            maximum=10,
+                            value=3,
+                            step=1,
+                            label="Number of results",
+                            scale=1,
                         )
-                    search_btn = gr.Button(
-                        "🚀 Search by Meaning", variant="primary"
-                    )
-                    results_output = gr.HTML(
-                        value="Upload your documents on the left and ask a question above "
-                        "to search offline."
-                    )
-                    cert_gallery = gr.Gallery(
-                        label="🖼️ Matched Certificate & Document Previews",
-                        columns=3,
-                        height="auto",
-                    )
 
-                upload_mode.change(
-                    fn=lambda mode: gr.update(
-                        value=None,
-                        file_count="directory" if mode == "Entire Folder" else "multiple",
-                        file_types=None if mode == "Entire Folder" else SUPPORTED_EXTS,
-                        label=(
-                            "Select an Entire Folder"
-                            if mode == "Entire Folder"
-                            else "Select Files (Ctrl+A / Ctrl+Click) or Drag & Drop"
-                        ),
-                    ),
-                    inputs=[upload_mode],
-                    outputs=[file_input],
+                active_vault_banner = gr.Markdown(value=f"**Searching in:** {default_stats}")
+                results_output = gr.HTML(
+                    value="<div class='empty-state'>Your answers will appear here. Add a few files to your library to get started.</div>"
                 )
-                embed_dropdown.change(
-                    fn=lambda lbl: get_collection_stats(EMBED_MODELS[lbl]),
-                    inputs=[embed_dropdown],
-                    outputs=[stats_md],
+                cert_gallery = gr.Gallery(
+                    label="Matched image previews",
+                    columns=3,
+                    height="auto",
+                    visible=False,
                 )
-                index_btn.click(
-                    fn=handle_indexing,
-                    inputs=[file_input, embed_dropdown],
-                    outputs=[index_status, stats_md],
+
+            with gr.Tab("📚 Add & manage files"):
+                gr.Markdown("### Build your private library")
+                gr.Markdown(
+                    "Add documents to make them searchable. Files are processed and stored locally on this device.",
+                    elem_classes=["section-intro"],
                 )
-                clear_btn.click(
-                    fn=handle_clear_collection,
-                    inputs=[embed_dropdown],
-                    outputs=[index_status, stats_md, results_output, cert_gallery],
-                )
-                search_btn.click(
-                    fn=handle_search,
-                    inputs=[
-                        query_input,
-                        embed_dropdown,
-                        rerank_dropdown,
-                        file_filter,
-                        top_k,
-                        min_score_slider,
-                    ],
-                    outputs=[results_output, cert_gallery],
-                )
-                query_input.submit(
-                    fn=handle_search,
-                    inputs=[
-                        query_input,
-                        embed_dropdown,
-                        rerank_dropdown,
-                        file_filter,
-                        top_k,
-                        min_score_slider,
-                    ],
-                    outputs=[results_output, cert_gallery],
-                )
+                with gr.Row():
+                    with gr.Column(scale=1):
+                        gr.Markdown("#### 1. Choose what to add")
+                        upload_mode = gr.Radio(
+                            choices=["Multiple Files", "Entire Folder"],
+                            value="Multiple Files",
+                            label="Choose files or a folder",
+                        )
+                        file_input = gr.File(
+                            label="Drop files here or browse",
+                            file_count="multiple",
+                            file_types=SUPPORTED_EXTS,
+                        )
+                        gr.Markdown(
+                            "Supported: PDF, HTML, Markdown, text, and PNG/JPG images.",
+                            elem_classes=["section-intro"],
+                        )
+                        with gr.Row():
+                            index_btn = gr.Button("Add files to my library", variant="primary", scale=2)
+                            clear_btn = gr.Button("Clear library", variant="secondary", scale=1)
+                        index_status = gr.Textbox(
+                            label="Indexing status",
+                            lines=5,
+                            interactive=False,
+                        )
+
+                    with gr.Column(scale=1):
+                        gr.Markdown("#### 2. Search quality")
+                        embed_dropdown = gr.Dropdown(
+                            choices=embed_choices,
+                            value=embed_choices[0],
+                            label="Embedding model",
+                            info="Different models keep separate libraries.",
+                        )
+                        rerank_dropdown = gr.Dropdown(
+                            choices=rerank_choices,
+                            value=rerank_choices[1],
+                            label="Result ranking",
+                            info="Reranking can improve the order of search results.",
+                        )
+                        min_score_slider = gr.Slider(
+                            minimum=0,
+                            maximum=80,
+                            value=15,
+                            step=5,
+                            label="Minimum match confidence",
+                            info="Raise this to hide weaker matches; lower it to see more results.",
+                        )
+                        stats_md = gr.Markdown(value=default_stats)
+
+        def _sync_stats(lbl: str) -> tuple[str, str]:
+            stats = get_collection_stats(EMBED_MODELS[lbl])
+            return stats, f"**Searching in:** {stats}"
+
+        upload_mode.change(
+            fn=lambda mode: gr.update(
+                value=None,
+                file_count="directory" if mode == "Entire Folder" else "multiple",
+                file_types=None if mode == "Entire Folder" else SUPPORTED_EXTS,
+                label="Select an Entire Folder" if mode == "Entire Folder" else "Select Files (Ctrl+A / Ctrl+Click) or Drag & Drop",
+            ),
+            inputs=[upload_mode],
+            outputs=[file_input],
+        )
+        embed_dropdown.change(
+            fn=_sync_stats,
+            inputs=[embed_dropdown],
+            outputs=[stats_md, active_vault_banner],
+        )
+        index_btn.click(
+            fn=lambda files, lbl: (*handle_indexing(files, lbl), f"**Searching in:** {get_collection_stats(EMBED_MODELS[lbl])}"),
+            inputs=[file_input, embed_dropdown],
+            outputs=[index_status, stats_md, active_vault_banner],
+        )
+        clear_btn.click(
+            fn=lambda lbl: (*handle_clear_collection(lbl), f"**Searching in:** {get_collection_stats(EMBED_MODELS[lbl])}"),
+            inputs=[embed_dropdown],
+            outputs=[index_status, stats_md, results_output, cert_gallery, active_vault_banner],
+        )
+        search_btn.click(
+            fn=handle_search,
+            inputs=[query_input, embed_dropdown, rerank_dropdown, file_filter, top_k, min_score_slider],
+            outputs=[results_output, cert_gallery],
+        )
+        query_input.submit(
+            fn=handle_search,
+            inputs=[query_input, embed_dropdown, rerank_dropdown, file_filter, top_k, min_score_slider],
+            outputs=[results_output, cert_gallery],
+        )
+
     return demo
 
 
@@ -396,6 +422,7 @@ if __name__ == "__main__":
     app.launch(
         server_name="127.0.0.1",
         share=False,
+        inbrowser=True,
         theme=gr.themes.Soft(),
         css=CUSTOM_CSS,
     )

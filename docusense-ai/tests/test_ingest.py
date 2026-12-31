@@ -2,8 +2,37 @@ import os
 import pymupdf  # PyMuPDF
 from PIL import Image, ImageDraw
 import src.ingest as ingest
-from src.ingest import chunk_text, process_file
+from src.ingest import chunk_text, normalize_ocr_text, process_file
 
+
+# ==============================================================================
+# Post-OCR Normalization Tests
+# ==============================================================================
+
+def test_normalize_ocr_text_fused_and_split_words():
+    raw = "CERTIFICATEOFCOMPLETION Awarded to: Upendra Course: AWS Cloud Practitioner Se rverless Architecture"
+    cleaned = normalize_ocr_text(raw)
+    assert cleaned == (
+        "CERTIFICATE OF COMPLETION Awarded to: Upendra Course: "
+        "AWS Cloud Practitioner Serverless Architecture"
+    )
+
+
+def test_normalize_ocr_text_unicode_hyphens_and_camelcase():
+    raw = "ﬁle architec-\nture for AWSCloud deployment"
+    cleaned = normalize_ocr_text(raw)
+    assert cleaned == "file architecture for AWS Cloud deployment"
+
+
+def test_normalize_ocr_text_preserves_acronyms_and_handles_empty():
+    assert normalize_ocr_text("") == ""
+    assert normalize_ocr_text("   \n\t  ") == ""
+    assert normalize_ocr_text("HTML CSS ONNX CPU OCR") == "HTML CSS ONNX CPU OCR"
+
+
+# ==============================================================================
+# Chunking & Multi-Format Ingestion Tests
+# ==============================================================================
 
 def test_chunk_text_overlap_and_whitespace():
     raw = "Python   is   great.\n\n" + ("Machine learning embeddings rock. " * 25)

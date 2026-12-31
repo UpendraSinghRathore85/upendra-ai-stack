@@ -1,4 +1,4 @@
-"""Fast unit tests for modern Gradio UI handlers in app.py."""
+"""Fast unit tests for the two-tab Gradio UI handlers in app.py."""
 
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -44,17 +44,19 @@ def test_handle_clear_collection(monkeypatch):
     monkeypatch.setattr(app, "get_collection_for_model", lambda _: mock_col)
     monkeypatch.setattr(app, "get_collection_stats", lambda _: "📦 Collection: **0** indexed chunks")
 
-    status, stats, html_out, gallery = app.handle_clear_collection(EMBED_LABEL)
+    status, stats, html_out, gallery_update = app.handle_clear_collection(EMBED_LABEL)
     mock_col.delete.assert_called_once_with(ids=["id1", "id2"])
     assert "Cleared" in status
     assert "Vault cleared" in html_out
-    assert gallery == []
+    assert gallery_update["value"] == []
+    assert gallery_update["visible"] is False
 
 
 def test_handle_search_blank_query():
-    html_out, images = app.handle_search("   ", EMBED_LABEL, RERANK_LABEL, "All", 3, min_score=15.0)
+    html_out, gallery_update = app.handle_search("   ", EMBED_LABEL, RERANK_LABEL, "All", 3, min_score=15.0)
     assert "⚠️ Type a question" in html_out
-    assert images == []
+    assert gallery_update["value"] == []
+    assert gallery_update["visible"] is False
 
 
 def test_handle_search_filters_out_low_confidence_results(monkeypatch):
@@ -76,9 +78,10 @@ def test_handle_search_filters_out_low_confidence_results(monkeypatch):
     }
     monkeypatch.setattr(app, "search_vault", lambda **kwargs: mock_output)
 
-    html_out, images = app.handle_search("my projects in 2025", EMBED_LABEL, RERANK_LABEL, "All", 3, min_score=15.0)
+    html_out, gallery_update = app.handle_search("my projects in 2025", EMBED_LABEL, RERANK_LABEL, "All", 3, min_score=15.0)
     assert "No relevant matches found above 15% confidence" in html_out
-    assert images == []
+    assert gallery_update["value"] == []
+    assert gallery_update["visible"] is False
 
 
 def test_handle_search_renders_cards_rank_promotion_and_gallery(tmp_path, monkeypatch):
@@ -103,12 +106,13 @@ def test_handle_search_renders_cards_rank_promotion_and_gallery(tmp_path, monkey
     }
     monkeypatch.setattr(app, "search_vault", lambda **kwargs: mock_search_output)
 
-    html_out, images = app.handle_search("AWS training", EMBED_LABEL, RERANK_LABEL, "All", 3, min_score=15.0)
+    html_out, gallery_update = app.handle_search("AWS training", EMBED_LABEL, RERANK_LABEL, "All", 3, min_score=15.0)
     assert "result-card" in html_out
     assert "aws_cert.png" in html_out
     assert "94.5%" in html_out
     assert "Promoted from #3" in html_out
-    assert images == [(str(cert_file), "aws_cert.png")]
+    assert gallery_update["value"] == [(str(cert_file), "aws_cert.png")]
+    assert gallery_update["visible"] is True
 
 
 def test_build_ui_returns_gradio_blocks(monkeypatch):

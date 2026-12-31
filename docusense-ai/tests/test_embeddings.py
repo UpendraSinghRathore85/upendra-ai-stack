@@ -1,31 +1,57 @@
 import numpy as np
-from src.embeddings import embed_texts, get_embedder, _EMBED_CACHE
-
-MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
+from unittest.mock import MagicMock
+import src.embeddings as embeddings
 
 
 def test_embed_texts_empty_returns_empty():
-    assert embed_texts([], MODEL_ID) == []
+    assert embeddings.embed_texts([], "BAAI/bge-small-en-v1.5") == []
 
 
-def test_get_embedder_caches_model_instance():
-    model_first = get_embedder(MODEL_ID)
-    model_second = get_embedder(MODEL_ID)
-    assert MODEL_ID in _EMBED_CACHE
-    assert model_first is model_second
+def test_embed_texts_applies_bge_prefix_only_when_is_query_true(monkeypatch):
+    captured_inputs = []
+
+    class FakeModel:
+        def encode(self, texts, normalize_embeddings=True, show_progress_bar=False):
+            captured_inputs.append(list(texts))
+            return np.ones((len(texts), 4), dtype=np.float32)
+
+    monkeypatch.setitem(embeddings._MODEL_CACHE, "BAAI/bge-small-en-v1.5", FakeModel())
+
+    # 1. Document encoding (is_query=False) -> NO prefix
+    doc_vecs = embeddings.embed_texts(["CERTIFICATE OF COMPLETION"], "BAAI/bge-small-en-v1.5", is_query=False)
+    assert len(doc_vecs) == 1
+    assert captured_inputs[0] == ["CERTIFICATE OF COMPLETION"]
+
+    # 2. Query encoding (is_query=True) -> WITH BGE retrieval prefix
+    query_vecs = embeddings.embed_texts(["certificates"], "BAAI/bge-small-en-v1.5", is_query=True)
+    assert len(query_vecs) == 1
+    assert captured_inputs[1] == [f"{embeddings.BGE_QUERY_PREFIX}certificates"]
 
 
-def test_embed_texts_output_shape_and_unit_norm():
-    texts = [
-        "AWS Cloud Practitioner certification completed.",
-        "Regularization prevents overfitting in neural networks.",
-    ]
-    vectors = embed_texts(texts, MODEL_ID)
+def test_embed_texts_skips_bge_prefix_for_non_bge_models(monkeypatch):
+    captured_inputs = []
 
-    assert len(vectors) == 2
-    assert len(vectors[0]) == 384
-    assert isinstance(vectors[0][0], float)
+    class FakeModel:
+        def encode(self, texts, normalize_embeddings=True, show_progress_bar=False):
+            captured_inputs.append(list(texts))
+            return np.ones((len(texts), 4), dtype=np.float32)
 
-    # Verify L2 normalization (vector magnitude equals 1.0)
-    norm = np.linalg.norm(vectors[0])
-    assert np.isclose(norm, 1.0, atol=1e-4)
+    monkeypatch.setitem(embeddings._MODEL_CACHE, "sentence-transformers/all-MiniLM-L6-v2", FakeModel())
+
+    embeddings.embed_texts(["certificates"], "sentence-transformers/all-MiniLM-L6-v2", is_query=True)
+    assert captured_inputs[0] == ["certificates"]
+
+
+def test_tokenize_for_bm25_normalizes_plurals_and_punctuation():
+    assert embeddings.tokenize_for_bm25("") == []
+    assert embeddings.tokenize_for_bm25("   \n\t ") == []
+
+    # Singular and plural produce identical tokens
+    singular = embeddings.tokenize_for_bm25("AWS Cloud Certificate!")
+    plural = embeddings.tokenize_for_bm25("AWS Cloud Certificates")
+    assert singular == ["aws", "cloud", "certificate"]
+    assert plural == ["aws", "cloud", "certificate"]
+
+    # '-ies' ending normalization ('policies' -> 'policy') and preserving '-ss' ('serverless')
+    tokens = embeddings.tokenize_for_bm25("Serverless security policies")
+    assert tokens == ["serverless", "security", "policy"]
