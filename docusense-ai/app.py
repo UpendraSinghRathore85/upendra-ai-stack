@@ -58,6 +58,16 @@ CUSTOM_CSS = """
 .privacy-dot { flex: 0 0 9px; width: 9px; height: 9px; border-radius: 50%; background: #34d399; box-shadow: 0 0 12px rgba(52, 211, 153, 0.8); }
 .privacy-copy strong { display: block; color: #a7f3d0 !important; font-size: 0.72rem; font-weight: 500; }
 .section-intro { margin: 2px 0 12px; color: #64748b; font-size: 0.96rem; }
+.how-it-works {
+    padding: 16px !important;
+    border: 1px solid #dbeafe;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #f8fafc 0%, #eff6ff 100%);
+}
+.how-it-works h3 { margin-top: 0; color: #0f172a; }
+.how-it-works ol { padding-left: 1.2rem; }
+.how-it-works li { margin: 0 0 12px; color: #334155; line-height: 1.45; }
+.how-it-works p { color: #475569; }
 .result-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
@@ -245,6 +255,26 @@ def build_ui() -> gr.Blocks:
     logo_svg = LOGO_PATH.read_text(encoding="utf-8")
 
     with gr.Blocks(title="DocuSense AI") as demo:
+        with gr.Sidebar(label="How it works", position="left", open=True, width=285):
+            gr.Markdown(
+                """
+                ### 🧭 How it works
+
+                1. **Add files:** Add PDFs, web pages, notes, or scanned images.
+                2. **Build your library:** Choose an embedding model and select **Add files to my library**.
+                3. **Ask a question:** Search in your own words, then refine by file type or result ranking.
+
+                ---
+
+                ### Quick tips
+
+                - Search with the same embedding model used to index your files.
+                - Lower the minimum match confidence to see more possible matches.
+                - OCR, search, and ranking run locally; model files may download the first time.
+                """,
+                elem_classes=["how-it-works"],
+            )
+
         gr.HTML(
             f"""
             <div class="hero-banner">

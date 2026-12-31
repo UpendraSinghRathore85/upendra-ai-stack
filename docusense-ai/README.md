@@ -40,14 +40,15 @@ DocuSense AI works like a search engine on your own computer. It reads words ins
 
 The primary interface is the local Gradio app in `app.py`. It separates finding information from maintaining the indexed library:
 
-![DocuSense.ai search library screen](docs/screenshots/search-library.png)
+![DocuSense.ai search screen with the How it works sidebar](docs/screenshots/search-library-sidebar.png)
 
-![DocuSense.ai add and manage files screen](docs/screenshots/add-manage-files.png)
+![DocuSense.ai file management screen with the How it works sidebar](docs/screenshots/add-manage-files-sidebar.png)
 
 The search experience includes natural-language examples, file-type filters, result-count controls, ranked result cards, and matched image previews. The library screen handles uploads, model selection, confidence filtering, and collection management.
 
 | UI area | Purpose |
 | --- | --- |
+| **How it works sidebar** | Gives a short add → index → search walkthrough and model-selection tips. |
 | **Search your library** | Ask a question, use an example prompt, filter by file type, and choose the number of results. |
 | **Result cards** | Read the matching excerpt, source, page/location, match score, and any rerank promotion. |
 | **Matched image previews** | View indexed image files that contributed a matching OCR result. |
@@ -201,7 +202,9 @@ docusense-ai/
 │   ├── architecture.md                  # Detailed architecture notes
 │   └── screenshots/
 │       ├── search-library.png
-│       └── add-manage-files.png
+│       ├── search-library-sidebar.png
+│       ├── add-manage-files.png
+│       └── add-manage-files-sidebar.png
 ├── src/
 │   ├── __init__.py
 │   ├── config.py                        # Model pools, chunk sizes & local paths
@@ -253,6 +256,8 @@ python -m pytest -v
 ## 📖 User Manual
 
 This guide covers the Gradio app started with `python app.py`.
+
+The left **How it works** panel summarizes the workflow. Use **Add & manage files** to index documents, then **Search your library** to ask questions over the selected model's collection.
 
 ### Sample input
 

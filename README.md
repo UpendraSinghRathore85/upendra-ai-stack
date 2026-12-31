@@ -9,7 +9,7 @@ Each project includes its own setup, architecture, and usage instructions. Refer
 | Project | Problem Solved | Tech Stack | Architecture Overview | Screenshots |
 | --- | --- | --- | --- | --- |
 | [Zero-Shot Image Classifier](./zero-shot-image-classifier/) | Add image categories without retraining by comparing query images with labeled reference images using nearest-neighbor classification. | Python, Streamlit, CLIP ViT-B/32, ChromaDB | Labeled reference image → CLIP embedding → ChromaDB → nearest-neighbor vote | [Reference-image indexing](./zero-shot-image-classifier/assets/reference-image-indexing.png) · [CIFAR-10 classification result](./zero-shot-image-classifier/assets/cifar10-classification-result.png) |
-| [DocuSense AI](./docusense-ai/) | Find relevant information across PDFs, notes, saved web pages, and scanned documents using semantic and keyword search. | Python, Gradio, Sentence Transformers, ChromaDB, RapidOCR | Parse/OCR → embeddings + BM25 → RRF fusion → optional reranking | [Search-library screenshot](./docusense-ai/docs/screenshots/search-library.png) · [File-management screenshot](./docusense-ai/docs/screenshots/add-manage-files.png) |
+| [DocuSense AI](./docusense-ai/) | Find relevant information across PDFs, notes, saved web pages, and scanned documents using semantic and keyword search. | Python, Gradio, Sentence Transformers, ChromaDB, RapidOCR | Parse/OCR → embeddings + BM25 → RRF fusion → optional reranking | [Search with how-it-works sidebar](./docusense-ai/docs/screenshots/search-library-sidebar.png) · [File management with sidebar](./docusense-ai/docs/screenshots/add-manage-files-sidebar.png) |
 
 ## 🔐 Local-First Design
 
