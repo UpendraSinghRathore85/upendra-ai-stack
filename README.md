@@ -1,10 +1,20 @@
 # Upendra AI Stack
 
-This repository contains independent AI projects. Each project has its own setup and usage instructions; see its README for details.
+A collection of independent AI projects focused on solving practical problems using machine learning, computer vision, and information retrieval.
 
-| S.No | Project Name | Problem Solved | Tech Stack | Engineering Highlights | Screenshots |
-| ---: | --- | --- | --- | --- | --- |
-| 1 | [Zero-Shot Image Classifier](./zero-shot-image-classifier/README.md) | Add image categories without retraining: compares a query image with labeled reference images and votes among the nearest matches. This is reference-image classification, not CLIP's text-prompt zero-shot method. | Python, Streamlit, CLIP ViT-B/32, ChromaDB | Reference-image k-NN classification, incremental category onboarding, modular API, and component testing. | [CIFAR-10 classification screenshot](./zero-shot-image-classifier/assets/cifar10-classification-result.png) |
-| 2 | [DocuSense AI](./docusense-ai/README.md) | Find relevant passages across PDFs, notes, saved web pages, and scans instead of manually searching files one by one. | Python, Gradio, Sentence Transformers, ChromaDB, RapidOCR | Multi-format ingestion, local-first ML workflows, hybrid information retrieval, and testable components. | [Search-library screenshot](./docusense-ai/docs/screenshots/search-library.png) · [File-management screenshot](./docusense-ai/docs/screenshots/add-manage-files.png) |
+Each project includes its own setup, architecture, and usage instructions. Refer to the individual project README for details.
 
-Both projects run inference and store their indexes locally. Their first setup may need internet access to install dependencies or download model/data assets; see each project README for details.
+## 🚀 Projects
+
+| S.No | Project Name | Problem Solved | Tech Stack | Architecture Overview | Engineering Highlights | Screenshots |
+| ---: | --- | --- | --- | --- | --- | --- |
+| 1 | [Zero-Shot Image Classifier](./zero-shot-image-classifier/) | Add image categories without retraining by comparing query images with labeled reference images using nearest-neighbor classification. | Python, Streamlit, CLIP ViT-B/32, ChromaDB | CLIP → ChromaDB → k-NN → Classification | CLIP image embeddings, cosine similarity search, reference-image k-NN classification, incremental category onboarding, and automated testing. | CIFAR-10 classification screenshot |
+| 2 | [DocuSense AI](./docusense-ai/) | Find relevant information across PDFs, notes, saved web pages, and scanned documents using 6, Sentence Transformers, ChromaDB, RapidOCR | OCR/Parsing → Embeddings → Hybrid Search → Reranking | Multi-format ingestion, offline OCR, semantic search, BM25 + RRF hybrid retrieval, Cross-Encoder reranking, and automated testing. | Search-library screenshot · File-management screenshot |
+
+## 🔐 Local-First Design
+
+Both projects run inference and store their indexes locally.
+
+Initial setup may require internet access to install dependencies or download model weights and datasets.
+
+Refer to each project's README for installation instructions and additional details.
